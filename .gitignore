@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+*.egg-info/
+
+# Data & weights (not committed)
+data/
+processed_korean/
+src/model_code/output/
+
+# Misc
+.env
+*.log
+.DS_Store

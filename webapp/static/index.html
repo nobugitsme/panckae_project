@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pancake · Image Analysis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ──────────────────────────────── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #fffde8;
+      --surface: rgba(240,180,30,0.07);
+      --surface-hover: rgba(240,180,30,0.13);
+      --border: rgba(200,150,30,0.22);
+      --border-strong: rgba(180,130,20,0.38);
+      --text: #1a1200;
+      --text-muted: #6b5020;
+      --text-dim: #c0a060;
+      --accent: #c07c08;
+      --accent-glow: rgba(192,124,8,0.15);
+      --accent-light: #d99010;
+      --think-bg: #fffbe8;
+      --think-border: rgba(210,170,40,0.35);
+      --think-text: #7a5c10;
+      --answer-bg: #fffdf5;
+      --answer-border: rgba(200,155,30,0.32);
+      --success: #1f8a4a;
+      --error: #c03030;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --transition: 0.2s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    html, body {
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* ─── Animated background ─── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 55% at 20% 0%,   rgba(255,210,80,0.28) 0%, transparent 50%),
+        radial-gradient(ellipse 60% 45% at 85% 100%, rgba(255,190,40,0.16) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ──────────────────────────────── Page Layout ── */
+    .page-wrap {
+      position: relative;
+      z-index: 1;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 0 20px;
+    }
+
+    /* ─── Header ─── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0 12px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 48px; height: 48px;
+      background: rgba(200,160,60,0.15);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+    }
+
+    .logo-text {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent-light);
+    }
+
+    .logo-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 400;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 99px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .status-badge:hover { border-color: var(--border-strong); }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      transition: var(--transition);
+    }
+    .status-dot.ok  { background: var(--success); }
+    .status-dot.err { background: var(--error); }
+
+    /* ──────────────────────────────── Content Area ── */
+    .content-area {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      overflow: hidden;
+      padding: 14px 0 14px;
+    }
+
+    /* ─── Panels ─── */
+    .left-panel,
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-right: 4px;
+    }
+
+    /* thin scrollbar */
+    .left-panel::-webkit-scrollbar,
+    .right-panel::-webkit-scrollbar { width: 4px; }
+    .left-panel::-webkit-scrollbar-track,
+    .right-panel::-webkit-scrollbar-track { background: transparent; }
+    .left-panel::-webkit-scrollbar-thumb,
+    .right-panel::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+
+    /* ──────────────────────────────── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      transition: var(--transition);
+      flex-shrink: 0;
+    }
+    .card:hover { border-color: var(--border-strong); }
+
+    .card-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ─── Drop zone ─── */
+    .drop-zone {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 20px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: var(--transition);
+      position: relative;
+    }
+    .drop-zone:hover,
+    .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(210,175,90,0.06);
+    }
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%; height: 100%;
+    }
+
+    .drop-icon { font-size: 28px; margin-bottom: 6px; opacity: 0.6; }
+    .drop-main { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+    .drop-sub  { font-size: 11px; color: var(--text-muted); }
+
+    .or-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 10px 0;
+      color: var(--text-dim);
+      font-size: 11px;
+    }
+    .or-divider::before, .or-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ─── Camera button ─── */
+    .btn-camera {
+      width: 100%;
+      padding: 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    .btn-camera:hover {
+      color: var(--text);
+      border-color: var(--accent);
+      background: rgba(210,175,90,0.08);
+    }
+
+    /* ─── Preview panel ─── */
+    .preview-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 160px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: rgba(200,180,140,0.15);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .preview-placeholder {
+      text-align: center;
+      color: var(--text-dim);
+    }
+    .preview-placeholder .ph-icon { font-size: 32px; margin-bottom: 6px; opacity: 0.4; }
+    .preview-placeholder p { font-size: 12px; }
+
+    .preview-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+    .preview-img.visible { display: block; }
+
+    .preview-clear {
+      position: absolute;
+      top: 6px; right: 6px;
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      background: rgba(80,60,20,0.5);
+      border: none;
+      color: #fff;
+      font-size: 12px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition);
+    }
+    .preview-clear.visible { display: flex; }
+    .preview-clear:hover { background: rgba(248,113,113,0.8); }
+
+    /* ─── Textarea ─── */
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      padding: 11px 14px;
+      resize: vertical;
+      min-height: 68px;
+      transition: var(--transition);
+      outline: none;
+    }
+    textarea::placeholder { color: var(--text-dim); }
+    textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(201,162,74,0.12); }
+
+    .textarea-hint {
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: 5px;
+      text-align: right;
+    }
+
+    /* ─── System prompt collapsible ─── */
+    .collapsible-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      user-select: none;
+      padding: 8px 0 0;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .collapsible-header:hover { color: var(--text); }
+
+    .chevron { font-size: 9px; transition: transform var(--transition); }
+    .chevron.open { transform: rotate(180deg); }
+
+    .collapsible-body { display: none; padding-top: 10px; }
+    .collapsible-body.open { display: block; }
+
+    /* ─── Analyze button ─── */
+    .btn-analyze {
+      width: 100%;
+      padding: 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: rgba(210,175,90,0.14);
+      color: var(--accent-light);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+    }
+    .btn-analyze:hover:not(:disabled) {
+      background: rgba(210,175,90,0.22);
+      border-color: var(--accent);
+    }
+    .btn-analyze:active:not(:disabled) { transform: translateY(0); }
+    .btn-analyze:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    /* ─── Spinner ─── */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(210,175,90,0.2);
+      border-top-color: var(--accent-light);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    .spinner.visible { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ──────────────────────────────── Right Panel / Results ── */
+    .result-panel {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    /* ─── RESULT Header (prominent) ─── */
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent-light);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 12px 18px;
+      background: rgba(210,175,90,0.07);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .result-header-icon {
+      font-size: 18px;
+    }
+
+    /* ─── Result placeholder ─── */
+    .result-placeholder {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--text-dim);
+      gap: 12px;
+      min-height: 200px;
+    }
+    .result-placeholder .ph-icon { font-size: 40px; opacity: 0.35; }
+    .result-placeholder p { font-size: 12px; }
+
+    /* ─── Progress bar ─── */
+    .progress-bar {
+      height: 2px;
+      background: var(--border);
+      border-radius: 99px;
+      margin-bottom: 10px;
+      overflow: hidden;
+      display: none;
+      flex-shrink: 0;
+    }
+    .progress-bar.visible { display: block; }
+    .progress-fill {
+      height: 100%;
+      width: 40%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-light));
+      border-radius: 99px;
+      animation: progress-indeterminate 1.5s ease-in-out infinite;
+      transform-origin: left;
+    }
+    @keyframes progress-indeterminate {
+      0%   { transform: scaleX(0) translateX(0); }
+      50%  { transform: scaleX(0.5) translateX(60%); }
+      100% { transform: scaleX(0) translateX(200%); }
+    }
+
+    /* ─── Thinking block ─── */
+    .think-block {
+      background: var(--think-bg);
+      border: 1px solid var(--think-border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 10px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .think-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .think-header:hover { background: rgba(251,191,36,0.05); }
+
+    .think-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--think-text);
+      letter-spacing: 0.04em;
+    }
+    .think-badge .pulse {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--think-text);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.8); }
+    }
+    .think-badge .pulse.done { animation: none; opacity: 0.5; }
+
+    .think-body {
+      display: none;
+      padding: 0 14px 14px;
+      font-size: 12px;
+      color: rgba(251,191,36,0.7);
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.7;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .think-body.open { display: block; }
+
+    /* ─── Answer block ─── */
+    .answer-wrapper { flex-shrink: 0; }
+
+    .answer-block {
+      background: var(--answer-bg);
+      border: 1px solid var(--answer-border);
+      border-radius: var(--radius-sm);
+      padding: 18px 20px;
+      font-size: 14px;
+      line-height: 1.85;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 60px;
+    }
+
+    /* Blinking cursor */
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.1em;
+      background: var(--accent-light);
+      margin-left: 2px;
+      vertical-align: text-bottom;
+      animation: blink 0.8s step-end infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+    /* ─── Copy button ─── */
+    .copy-btn {
+      float: right;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 10px;
+      cursor: pointer;
+      transition: var(--transition);
+      margin-bottom: 8px;
+    }
+    .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+    /* ─── Token counter ─── */
+    .token-info {
+      font-size: 10px;
+      color: var(--text-dim);
+      text-align: right;
+      margin-top: 6px;
+    }
+
+    /* ─── Toast ─── */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 999;
+    }
+
+    .toast {
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: toast-in 0.3s ease;
+      max-width: 300px;
+    }
+    .toast.error   { background: #fff2f2; border: 1px solid rgba(192,48,48,0.28); color: #c03030; }
+    .toast.info    { background: #fffcf0; border: 1px solid rgba(192,124,8,0.28); color: var(--accent); }
+    .toast.success { background: #f2faf5; border: 1px solid rgba(31,138,74,0.28); color: #1f7a40; }
+    @keyframes toast-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+
+    /* ─── Camera modal ─── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(60,45,15,0.55);
+      backdrop-filter: blur(6px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+
+    /* ─── Examples panel ─── */
+    .examples-bar {
+      flex-shrink: 0;
+      border-top: 1px solid var(--border);
+      padding: 10px 0 0;
+    }
+
+    .examples-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .examples-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .examples-row::-webkit-scrollbar { height: 3px; }
+    .examples-row::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+
+    .example-card {
+      flex-shrink: 0;
+      width: 130px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      cursor: pointer;
+      transition: var(--transition);
+      background: rgba(255,255,255,0.7);
+    }
+    .example-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(180,130,20,0.12);
+    }
+    .example-card img {
+      width: 100%;
+      height: 72px;
+      object-fit: cover;
+      display: block;
+      background: #f5f0e0;
+    }
+    .example-card-q {
+      padding: 5px 7px;
+      font-size: 10px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-refresh {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--text-dim);
+      padding: 0;
+      transition: var(--transition);
+    }
+    .btn-refresh:hover { color: var(--accent); }
+
+    .modal {
+      background: #fffde8;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 22px;
+      width: 90%;
+      max-width: 480px;
+    }
+    .modal-title { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+
+    video {
+      width: 100%;
+      border-radius: var(--radius-sm);
+      background: #000;
+      display: block;
+    }
+
+    .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+
+    .btn-sm {
+      flex: 1;
+      padding: 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .btn-sm.primary {
+      background: rgba(210,175,90,0.18);
+      border-color: var(--accent);
+      color: var(--accent-light);
+      font-weight: 600;
+    }
+    .btn-sm:hover:not(.primary) { background: var(--surface-hover); }
+    .btn-sm.primary:hover { background: rgba(210,175,90,0.26); }
+
+    canvas { display: none; }
+
+    /* ─── Responsive ─── */
+    @media (max-width: 640px) {
+      .content-area { grid-template-columns: 1fr; }
+      .right-panel { min-height: 400px; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="page-wrap">
+
+  <!-- ── Header ── -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🥞</div>
+      <div>
+        <div class="logo-text">Pancake</div>
+        <div class="logo-sub">Qwen3-VL · Image Analysis</div>
+      </div>
+    </div>
+    <button class="status-badge" id="statusBadge" onclick="checkHealth()" title="Check vllm connection">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Checking...</span>
+    </button>
+  </header>
+
+  <!-- ── Content Area ── -->
+  <div class="content-area">
+
+    <!-- ── LEFT PANEL: Input ── -->
+    <div class="left-panel">
+
+      <!-- Upload card -->
+      <div class="card">
+        <div class="card-label">📎 Select Image</div>
+        <div class="drop-zone" id="dropZone">
+          <input type="file" id="fileInput" accept="image/*" />
+          <div class="drop-icon">🖼️</div>
+          <div class="drop-main">Click or drag & drop to upload</div>
+          <div class="drop-sub">PNG, JPG, WEBP, GIF supported</div>
+        </div>
+        <div class="or-divider">or</div>
+        <button class="btn-camera" id="cameraBtn" onclick="openCamera()">
+          📸 Take a Photo
+        </button>
+      </div>
+
+      <!-- Preview card -->
+      <div class="card">
+        <div class="card-label">👁️ Preview</div>
+        <div class="preview-panel" id="previewPanel">
+          <div class="preview-placeholder" id="previewPlaceholder">
+            <div class="ph-icon">🌄</div>
+            <p>Select an image to preview</p>
+          </div>
+          <img class="preview-img" id="previewImg" alt="preview" />
+          <button class="preview-clear" id="clearBtn" onclick="clearImage()" title="Remove image">✕</button>
+        </div>
+      </div>
+
+      <!-- Prompt card -->
+      <div class="card">
+        <div class="card-label">💬 Question (optional)</div>
+        <textarea id="promptInput" rows="3"
+          placeholder="Ask anything about the image. Leave blank for a general analysis."></textarea>
+        <div class="textarea-hint">Ctrl+Enter to analyze</div>
+
+        <div class="collapsible-header" onclick="toggleCollapsible()">
+          <span>⚙️ Edit System Prompt</span>
+          <span class="chevron" id="chevron">▼</span>
+        </div>
+        <div class="collapsible-body" id="sysBody">
+          <textarea id="sysPromptInput" rows="6">Solve the problem by following this exact structure:
+
+1. Purpose — State the goal of the problem in one sentence.
+2. Description — Briefly restate the problem, including inputs, outputs, and constraints.
+3. Reasoning — Think step by step. Each step should build logically on the previous one.
+4. Answer — Conclude with:
+   -> answer: <final result>
+
+Do not skip any section. Keep each section concise but complete.</textarea>
+        </div>
+      </div>
+
+      <!-- Analyze button -->
+      <button class="btn-analyze" id="analyzeBtn" onclick="analyze()">
+        <span class="spinner" id="spinner"></span>
+        <span id="btnText">✨ Analyze</span>
+      </button>
+
+      <!-- Examples bar -->
+      <div class="examples-bar">
+        <div class="examples-label">
+          <span>📐 Examples</span>
+        </div>
+        <div class="examples-row" id="examplesRow">
+          <span style="font-size:12px;color:var(--text-dim)">Loading...</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── RIGHT PANEL: Results ── -->
+    <div class="right-panel">
+      <div class="result-panel">
+
+        <!-- Prominent RESULT header -->
+        <div class="result-header">
+          <span class="result-header-icon">📊</span>
+          RESULT
+        </div>
+
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-fill"></div>
+        </div>
+
+        <!-- Placeholder before first analysis -->
+        <div class="result-placeholder" id="resultPlaceholder">
+          <div class="ph-icon">🍯</div>
+          <p>Run analysis to see results here</p>
+        </div>
+
+        <!-- Thinking block -->
+        <div class="think-block" id="thinkBlock" style="display:none;">
+          <div class="think-header" onclick="toggleThink()">
+            <div class="think-badge">
+              <span class="pulse" id="thinkPulse"></span>
+              🧠 Reasoning (Thinking)
+            </div>
+            <span class="chevron" id="thinkChevron">▼</span>
+          </div>
+          <pre class="think-body" id="thinkContent"></pre>
+        </div>
+
+        <!-- Answer block -->
+        <div class="answer-wrapper" id="answerWrapper" style="display:none;">
+          <button class="copy-btn" onclick="copyAnswer()">📋 Copy</button>
+          <div class="answer-block" id="answerContent"></div>
+          <div class="token-info" id="tokenInfo"></div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── Camera modal ── -->
+<div class="modal-overlay" id="cameraModal">
+  <div class="modal">
+    <div class="modal-title">📸 Take a Photo</div>
+    <video id="cameraVideo" autoplay playsinline></video>
+    <canvas id="captureCanvas"></canvas>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closeCamera()">Cancel</button>
+      <button class="btn-sm primary" onclick="capturePhoto()">Capture</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast container ── -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+  // ──────────────────────────────── State ────
+  let selectedFile = null;
+  let cameraStream = null;
+  let thinkOpen    = false;
+  let tokenCount   = 0;
+
+  // ──────────────────────────────── Health check ────
+  async function checkHealth() {
+    const dot  = document.getElementById('statusDot');
+    const text = document.getElementById('statusText');
+    try {
+      const res  = await fetch('/api/health');
+      const data = await res.json();
+      if (data.status === 'ok') {
+        dot.className   = 'status-dot ok';
+        const name = data.models?.[0]?.split('/').pop() || 'connected';
+        text.textContent = name;
+      } else {
+        dot.className    = 'status-dot err';
+        text.textContent = 'vllm not connected';
+      }
+    } catch {
+      dot.className    = 'status-dot err';
+      text.textContent = 'Server error';
+    }
+  }
+
+  checkHealth();
+
+  // ──────────────────────────────── File handling ────
+  const dropZone    = document.getElementById('dropZone');
+  const fileInput   = document.getElementById('fileInput');
+  const previewImg  = document.getElementById('previewImg');
+  const clearBtn    = document.getElementById('clearBtn');
+  const placeholder = document.getElementById('previewPlaceholder');
+
+  fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) loadFile(e.target.files[0]);
+  });
+
+  dropZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) loadFile(f);
+    else toast('Only image files are supported.', 'error');
+  });
+
+  function loadFile(file) {
+    selectedFile = file;
+    const url = URL.createObjectURL(file);
+    previewImg.src = url;
+    previewImg.classList.add('visible');
+    clearBtn.classList.add('visible');
+    placeholder.style.display = 'none';
+    toast(`${file.name} selected`, 'success');
+  }
+
+  function clearImage() {
+    selectedFile = null;
+    previewImg.src = '';
+    previewImg.classList.remove('visible');
+    clearBtn.classList.remove('visible');
+    placeholder.style.display = '';
+    fileInput.value = '';
+  }
+
+  // ──────────────────────────────── Camera ────
+  async function openCamera() {
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      document.getElementById('cameraVideo').srcObject = cameraStream;
+      document.getElementById('cameraModal').classList.add('open');
+    } catch {
+      toast('Camera permission is required.', 'error');
+    }
+  }
+
+  function closeCamera() {
+    if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+    document.getElementById('cameraModal').classList.remove('open');
+  }
+
+  function capturePhoto() {
+    const video  = document.getElementById('cameraVideo');
+    const canvas = document.getElementById('captureCanvas');
+    canvas.width  = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    canvas.toBlob(blob => {
+      const file = new File([blob], 'camera_capture.jpg', { type: 'image/jpeg' });
+      loadFile(file);
+      closeCamera();
+    }, 'image/jpeg', 0.92);
+  }
+
+  // ──────────────────────────────── Collapsible ────
+  function toggleCollapsible() {
+    document.getElementById('sysBody').classList.toggle('open');
+    document.getElementById('chevron').classList.toggle('open');
+  }
+
+  function toggleThink() {
+    const body = document.getElementById('thinkContent');
+    const chev = document.getElementById('thinkChevron');
+    body.classList.toggle('open');
+    chev.classList.toggle('open');
+    thinkOpen = body.classList.contains('open');
+  }
+
+  // ──────────────────────────────── Analyze ────
+  async function analyze() {
+    if (!selectedFile) {
+      toast('Please select an image first 📎', 'error');
+      return;
+    }
+
+    const prompt        = document.getElementById('promptInput').value.trim()
+                          || 'Please analyze this image in detail.';
+    const sysPrompt     = document.getElementById('sysPromptInput').value.trim();
+    const btn           = document.getElementById('analyzeBtn');
+    const spinner       = document.getElementById('spinner');
+    const btnText       = document.getElementById('btnText');
+    const progressBar   = document.getElementById('progressBar');
+    const resultPH      = document.getElementById('resultPlaceholder');
+    const thinkBlock    = document.getElementById('thinkBlock');
+    const thinkContent  = document.getElementById('thinkContent');
+    const thinkPulse    = document.getElementById('thinkPulse');
+    const answerWrapper = document.getElementById('answerWrapper');
+    const answerContent = document.getElementById('answerContent');
+    const tokenInfo     = document.getElementById('tokenInfo');
+
+    // Reset UI
+    btn.disabled = true;
+    spinner.classList.add('visible');
+    btnText.textContent = 'Analyzing...';
+    progressBar.classList.add('visible');
+    resultPH.style.display      = 'none';
+    thinkBlock.style.display    = 'none';
+    answerWrapper.style.display = 'none';
+    thinkContent.textContent    = '';
+    answerContent.innerHTML     = '';
+    tokenInfo.textContent       = '';
+    tokenCount = 0;
+
+    const formData = new FormData();
+    formData.append('image', selectedFile);
+    formData.append('prompt', prompt);
+    if (sysPrompt) formData.append('system_prompt', sysPrompt);
+
+    try {
+      const res = await fetch('/api/analyze', { method: 'POST', body: formData });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+
+      const reader  = res.body.getReader();
+      const decoder = new TextDecoder();
+      let   buffer  = '';
+
+      let thinkBuf   = '';
+      let answerBuf  = '';
+      let inThinkTag = false;
+
+      function flushThink() {
+        thinkContent.textContent = thinkBuf;
+        if (thinkBuf) {
+          thinkBlock.style.display = 'block';
+          if (!thinkContent.classList.contains('open')) {
+            thinkContent.classList.add('open');
+            document.getElementById('thinkChevron').classList.add('open');
+          }
+        }
+      }
+
+      function flushAnswer(cursor = true) {
+        answerWrapper.style.display = 'block';
+        answerContent.innerHTML = escapeHtml(answerBuf) + (cursor ? '<span class="cursor"></span>' : '');
+      }
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const raw = line.slice(6).trim();
+          if (!raw) continue;
+
+          let msg;
+          try { msg = JSON.parse(raw); } catch { continue; }
+
+          if (msg.type === 'error') { toast(`Error: ${msg.message}`, 'error'); break; }
+          if (msg.type === 'done')  { thinkPulse.classList.add('done'); break; }
+
+          if (msg.type === 'token') {
+            tokenCount++;
+            const chunk = msg.content;
+
+            let i = 0;
+            while (i < chunk.length) {
+              if (!inThinkTag) {
+                const startIdx = chunk.indexOf('<think>', i);
+                if (startIdx !== -1) {
+                  answerBuf += chunk.slice(i, startIdx);
+                  inThinkTag = true;
+                  i = startIdx + 7;
+                  if (!thinkBuf) {
+                    thinkBlock.style.display = 'block';
+                    thinkPulse.classList.remove('done');
+                  }
+                } else {
+                  answerBuf += chunk.slice(i);
+                  i = chunk.length;
+                }
+              } else {
+                const endIdx = chunk.indexOf('</think>', i);
+                if (endIdx !== -1) {
+                  thinkBuf += chunk.slice(i, endIdx);
+                  inThinkTag = false;
+                  i = endIdx + 8;
+                  thinkPulse.classList.add('done');
+                } else {
+                  thinkBuf += chunk.slice(i);
+                  i = chunk.length;
+                }
+              }
+            }
+
+            flushThink();
+            if (answerBuf) flushAnswer(true);
+          }
+        }
+      }
+
+      // Final render without cursor
+      flushThink();
+      answerWrapper.style.display = 'block';
+      answerContent.innerHTML = escapeHtml(answerBuf);
+      tokenInfo.textContent   = `${tokenCount.toLocaleString()} tokens generated`;
+      toast('Analysis complete ✨', 'success');
+
+    } catch (err) {
+      toast(err.message || 'An unknown error occurred.', 'error');
+      resultPH.style.display = 'flex';
+    } finally {
+      btn.disabled = false;
+      spinner.classList.remove('visible');
+      btnText.textContent = '✨ Analyze';
+      progressBar.classList.remove('visible');
+    }
+  }
+
+  // ──────────────────────────────── Copy ────
+  function copyAnswer() {
+    const text = document.getElementById('answerContent').textContent;
+    navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard 📋', 'success'));
+  }
+
+  // ──────────────────────────────── Toast ────
+  function toast(msg, type = 'info') {
+    const c  = document.getElementById('toastContainer');
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    const icons  = { error: '⚠️', success: '✅', info: 'ℹ️' };
+    el.textContent = (icons[type] || '') + ' ' + msg;
+    c.appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  // ──────────────────────────────── Helpers ────
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/\*\*(.+?)\*\*/g, '$1');
+  }
+
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') analyze();
+  });
+
+  // ──────────────────────────────── Examples ────
+  async function loadExamples() {
+    const row = document.getElementById('examplesRow');
+    row.innerHTML = '<span style="font-size:12px;color:var(--text-dim)">Loading...</span>';
+    try {
+      const res  = await fetch('/api/examples?n=5');
+      const list = await res.json();
+      row.innerHTML = '';
+      list.forEach(ex => {
+        const card = document.createElement('div');
+        card.className = 'example-card';
+        card.innerHTML = `
+          <img src="/api/example_image?path=${encodeURIComponent(ex.image_path)}" alt="example" loading="lazy" />
+          <div class="example-card-q">${escapeHtml(ex.question)}</div>
+        `;
+        card.addEventListener('click', () => loadExample(ex));
+        row.appendChild(card);
+      });
+    } catch {
+      row.innerHTML = '<span style="font-size:12px;color:var(--error)">Failed to load examples.</span>';
+    }
+  }
+
+  async function loadExample(ex) {
+    // fetch image → File object
+    const res  = await fetch(`/api/example_image?path=${encodeURIComponent(ex.image_path)}`);
+    const blob = await res.blob();
+    const name = ex.image_path.split('/').pop();
+    const file = new File([blob], name, { type: blob.type });
+    loadFile(file);
+
+    // set question
+    document.getElementById('promptInput').value = ex.question;
+
+    // auto-run
+    analyze();
+  }
+
+  loadExamples();
+</script>
+</body>
+</html>
