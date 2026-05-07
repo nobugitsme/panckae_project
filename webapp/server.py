@@ -119,6 +119,7 @@ async def analyze(
 
 
 EXAMPLE_INDICES = [0, 292, 635, 895, 161, 346, 514, 1416, 1749]
+EXAMPLES_DIR = BASE_DIR / "static" / "examples"
 
 @app.get("/api/examples")
 async def examples():
@@ -132,22 +133,21 @@ async def examples():
         lines = content.replace("<image>", "").split("\n")
         question = lines[0].strip()
         choices = [l.strip() for l in lines[1:] if l.strip() and not l.startswith("First") and l.strip() != "Choices:"]
-        img_path = item["images"][0] if item.get("images") else None
-        if not img_path or not Path(img_path).exists():
+        local_img = EXAMPLES_DIR / f"{idx}_img_diagram.png"
+        if not local_img.exists():
             continue
-        result.append({"image_path": img_path, "question": question, "choices": choices})
+        result.append({"image_path": str(local_img), "question": question, "choices": choices})
     return result
 
 
 @app.get("/api/example_image")
 async def example_image(path: str):
-    """Serve a local image file by absolute path."""
+    """Serve a local example image file."""
     p = Path(path)
     if not p.exists() or not p.is_file():
         raise HTTPException(status_code=404, detail="Image not found.")
-    # restrict to known safe directory
     try:
-        p.resolve().relative_to(Path("/home/nk/projects/InterGPS").resolve())
+        p.resolve().relative_to(EXAMPLES_DIR.resolve())
     except ValueError:
         raise HTTPException(status_code=403, detail="Access denied.")
     return FileResponse(str(p))
